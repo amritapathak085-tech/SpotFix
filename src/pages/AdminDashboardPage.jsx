@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, Search, ExternalLink, CheckCircle2 } from 'lucide-react';
+import { Download, Search, ExternalLink, CheckCircle2, ShieldAlert } from 'lucide-react';
 import {
   ISSUE_CATEGORIES,
   ISSUE_PRIORITIES,
@@ -12,11 +12,13 @@ import SampleDataNotice from '../components/SampleDataNotice';
 import { StatusIndicator } from '../components/StatusIndicator';
 
 export default function AdminDashboardPage() {
-  const { issues, updateIssueAdmin } = useIssues();
+  const { issues, isLoading, updateIssueAdmin } = useIssues();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [updatingId, setUpdatingId] = useState(null);
   const [feedbackMessage, setFeedbackMessage] = useState('');
+  const [permissionError, setPermissionError] = useState('');
 
   const stats = useMemo(() => {
     const open = issues.filter((i) => i.status !== 'Resolved').length;
@@ -51,9 +53,28 @@ export default function AdminDashboardPage() {
     });
   }, [issues, searchQuery, statusFilter]);
 
-  const handleRowUpdate = (issueId, updates, summaryText) => {
-    updateIssueAdmin(issueId, updates);
-    setFeedbackMessage(`Updated ${issueId}: ${summaryText}`);
+  const handleRowUpdate = async (issueId, updates) => {
+    setFeedbackMessage('');
+    setPermissionError('');
+    setUpdatingId(issueId);
+
+    try {
+      const result = await updateIssueAdmin(issueId, updates);
+      if (result.ok) {
+        setFeedbackMessage(result.message);
+      } else {
+        setPermissionError(
+          result.message ||
+            'Update rejected by database security policies. Authenticated admin access is required.'
+        );
+      }
+    } catch (err) {
+      setPermissionError(
+        err?.message || 'Unable to process update request.'
+      );
+    } finally {
+      setUpdatingId(null);
+    }
   };
 
   const handleExportCsv = () => {
@@ -118,6 +139,24 @@ export default function AdminDashboardPage() {
 
       <div className="mb-8 space-y-3">
         <SampleDataNotice compact />
+        {permissionError && (
+          <div
+            role="alert"
+            className="flex items-start justify-between gap-3 rounded-lg border border-rose-500/35 bg-rose-950/30 px-4 py-3 text-xs text-rose-200"
+          >
+            <span className="inline-flex items-start gap-2">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
+              <span>{permissionError}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setPermissionError('')}
+              className="shrink-0 text-rose-300/80 hover:text-rose-100"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         {feedbackMessage && (
           <div
             role="status"
@@ -240,7 +279,16 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {filteredRows.length === 0 ? (
+        {isLoading ? (
+          <div aria-busy="true" className="space-y-3 p-5">
+            {[1, 2, 3, 4].map((slot) => (
+              <div
+                key={slot}
+                className="h-12 animate-pulse rounded-lg border border-slate-800/80 bg-[#091223]"
+              />
+            ))}
+          </div>
+        ) : filteredRows.length === 0 ? (
           <div className="px-6 py-12 text-center">
             <p className="text-sm font-medium text-slate-200">
               No records match the current admin filter.
@@ -301,14 +349,11 @@ export default function AdminDashboardPage() {
                       <select
                         aria-label={`Priority for ${issue.id}`}
                         value={issue.priority}
+                        disabled={updatingId === issue.id}
                         onChange={(e) =>
-                          handleRowUpdate(
-                            issue.id,
-                            { priority: e.target.value },
-                            `Priority set to ${e.target.value}`
-                          )
+                          handleRowUpdate(issue.id, { priority: e.target.value })
                         }
-                        className="rounded-md border border-slate-700 bg-[#070D19] px-2 py-1 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none"
+                        className="rounded-md border border-slate-700 bg-[#070D19] px-2 py-1 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none disabled:opacity-50"
                       >
                         {ISSUE_PRIORITIES.map((p) => (
                           <option key={p} value={p}>
@@ -324,14 +369,11 @@ export default function AdminDashboardPage() {
                         <select
                           aria-label={`Status for ${issue.id}`}
                           value={issue.status}
+                          disabled={updatingId === issue.id}
                           onChange={(e) =>
-                            handleRowUpdate(
-                              issue.id,
-                              { status: e.target.value },
-                              `Status changed to ${e.target.value}`
-                            )
+                            handleRowUpdate(issue.id, { status: e.target.value })
                           }
-                          className="rounded-md border border-slate-700 bg-[#070D19] px-2 py-1 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none"
+                          className="rounded-md border border-slate-700 bg-[#070D19] px-2 py-1 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none disabled:opacity-50"
                         >
                           {ISSUE_STATUSES.map((s) => (
                             <option key={s} value={s}>
@@ -346,14 +388,11 @@ export default function AdminDashboardPage() {
                       <select
                         aria-label={`Assigned crew for ${issue.id}`}
                         value={issue.assignedCrew}
+                        disabled={updatingId === issue.id}
                         onChange={(e) =>
-                          handleRowUpdate(
-                            issue.id,
-                            { assignedCrew: e.target.value },
-                            `Assigned to ${e.target.value}`
-                          )
+                          handleRowUpdate(issue.id, { assignedCrew: e.target.value })
                         }
-                        className="rounded-md border border-slate-700 bg-[#070D19] px-2 py-1 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none"
+                        className="rounded-md border border-slate-700 bg-[#070D19] px-2 py-1 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none disabled:opacity-50"
                       >
                         {MUNICIPAL_CREWS.map((crew) => (
                           <option key={crew} value={crew}>

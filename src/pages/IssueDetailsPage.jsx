@@ -17,7 +17,7 @@ import { PriorityIndicator, StatusIndicator } from '../components/StatusIndicato
 
 export default function IssueDetailsPage() {
   const { id } = useParams();
-  const { issues, toggleUpvote, addComment } = useIssues();
+  const { issues, isLoading, toggleUpvote, addComment } = useIssues();
 
   const issue = issues.find((item) => item.id === id);
 
@@ -25,14 +25,32 @@ export default function IssueDetailsPage() {
   const [commentText, setCommentText] = useState('');
   const [commentError, setCommentError] = useState('');
 
+  if (!issue && isLoading) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="mb-8">
+          <SampleDataNotice compact />
+        </div>
+        <div
+          aria-busy="true"
+          aria-label="Loading issue details"
+          className="grid grid-cols-1 gap-8 lg:grid-cols-12"
+        >
+          <div className="h-[460px] animate-pulse rounded-xl border border-slate-800/90 bg-[#0D1628] lg:col-span-7" />
+          <div className="h-[460px] animate-pulse rounded-xl border border-slate-800/90 bg-[#0D1628] lg:col-span-5" />
+        </div>
+      </div>
+    );
+  }
+
   if (!issue) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6">
         <h1 className="font-display text-2xl font-bold text-slate-100">
-          Sample Issue Not Found
+          Civic Issue Not Found
         </h1>
         <p className="mt-2 text-sm text-slate-400">
-          No sample report with identifier <span className="font-mono text-cyan-300">{id}</span> exists in this browser session.
+          No report with identifier <span className="font-mono text-cyan-300">{id}</span> exists in the database or sample records.
         </p>
         <div className="mt-6 flex items-center justify-center gap-4">
           <Link

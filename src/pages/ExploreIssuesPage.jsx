@@ -15,7 +15,7 @@ import { PriorityIndicator, StatusIndicator } from '../components/StatusIndicato
 const PRIORITY_RANK = { Critical: 4, High: 3, Medium: 2, Low: 1 };
 
 export default function ExploreIssuesPage() {
-  const { issues, toggleUpvote } = useIssues();
+  const { issues, isLoading, toggleUpvote } = useIssues();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('All');
@@ -128,7 +128,7 @@ export default function ExploreIssuesPage() {
           </div>
 
           <span className="font-mono text-xs text-slate-400 tabular-nums">
-            Showing {filteredIssues.length} of {issues.length} sample issues
+            Showing {filteredIssues.length} of {issues.length} issues
           </span>
         </div>
 
@@ -196,11 +196,24 @@ export default function ExploreIssuesPage() {
         </div>
       </section>
 
-      {/* Empty State */}
-      {filteredIssues.length === 0 ? (
+      {/* Loading / Empty State */}
+      {isLoading ? (
+        <div
+          aria-busy="true"
+          aria-label="Loading civic reports"
+          className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
+        >
+          {[1, 2, 3].map((slot) => (
+            <div
+              key={slot}
+              className="h-[380px] animate-pulse rounded-xl border border-slate-800/90 bg-[#0D1628]"
+            />
+          ))}
+        </div>
+      ) : filteredIssues.length === 0 ? (
         <div className="rounded-xl border border-slate-800/90 bg-[#0D1628] px-6 py-16 text-center">
           <h2 className="font-display text-lg font-semibold text-slate-100">
-            No matching sample reports found
+            No matching reports found
           </h2>
           <p className="mt-2 text-sm text-slate-400">
             Adjust your category, status, or search keywords to inspect other civic issues.

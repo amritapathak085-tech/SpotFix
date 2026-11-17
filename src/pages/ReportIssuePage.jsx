@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Upload, X, ArrowRight } from 'lucide-react';
+import { CheckCircle2, Upload, X, ArrowRight, AlertTriangle } from 'lucide-react';
 import {
   DISTRICTS,
   ISSUE_CATEGORIES,
@@ -26,6 +26,8 @@ export default function ReportIssuePage() {
   const [coordinates, setCoordinates] = useState({ x: 50, y: 50 });
 
   const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [submittedIssue, setSubmittedIssue] = useState(null);
 
   const handleMapPick = (loc) => {
@@ -63,22 +65,33 @@ export default function ReportIssuePage() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    setSubmitError('');
     if (!validate()) return;
 
-    const created = addIssue({
-      title,
-      category,
-      priority,
-      district,
-      address,
-      description,
-      reporterName,
-      imageUrl,
-      coordinates,
-    });
-    setSubmittedIssue(created);
+    setIsSubmitting(true);
+    try {
+      const created = await addIssue({
+        title,
+        category,
+        priority,
+        district,
+        address,
+        description,
+        reporterName,
+        imageUrl,
+        coordinates,
+      });
+      setSubmittedIssue(created);
+    } catch (err) {
+      setSubmitError(
+        err?.message ||
+          'Unable to submit your report to the database. Please verify your connection and try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleResetForm = () => {
@@ -89,6 +102,7 @@ export default function ReportIssuePage() {
     setReporterEmail('');
     setImageUrl('');
     setErrors({});
+    setSubmitError('');
     setSubmittedIssue(null);
   };
 
@@ -103,7 +117,7 @@ export default function ReportIssuePage() {
           <div className="flex items-center gap-3 text-emerald-300">
             <CheckCircle2 className="h-6 w-6 shrink-0" aria-hidden="true" />
             <span className="font-mono text-sm font-semibold tabular-nums">
-              {submittedIssue.id} · Logged to Sample Session
+              {submittedIssue.id} · Saved to SpotFix Database
             </span>
           </div>
 
@@ -111,7 +125,7 @@ export default function ReportIssuePage() {
             {submittedIssue.title}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-slate-300">
-            Your report has been added to the active browser session under{' '}
+            Your report has been persisted to Supabase PostgreSQL under{' '}
             <strong className="text-slate-100">{submittedIssue.district}</strong> at{' '}
             <strong className="text-slate-100">{submittedIssue.address}</strong>.
           </p>
@@ -168,7 +182,7 @@ export default function ReportIssuePage() {
             Report a Civic Issue
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">
-            Document a roadway hazard, outage, drainage blockage, or public space repair. Submitted reports immediately populate Explore Issues and Admin Dashboard for this session.
+            Document a roadway hazard, outage, drainage blockage, or public space repair. Submitted reports are saved persistently to Supabase and appear in Explore Issues and Issue Details.
           </p>
         </div>
         <SampleDataNotice compact />
@@ -393,6 +407,16 @@ export default function ReportIssuePage() {
             </div>
           </div>
 
+          {submitError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-lg border border-rose-500/40 bg-rose-950/30 px-4 py-3 text-xs text-rose-200"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
+              <span>{submitError}</span>
+            </div>
+          )}
+
           <div className="flex items-center justify-end gap-4 pt-2">
             <Link
               to="/explore"
@@ -402,9 +426,10 @@ export default function ReportIssuePage() {
             </Link>
             <button
               type="submit"
-              className="rounded-lg bg-cyan-500 px-6 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+              disabled={isSubmitting}
+              className="rounded-lg bg-cyan-500 px-6 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400 transition-colors whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
             >
-              Submit Civic Report
+              {isSubmitting ? 'Submitting Report...' : 'Submit Civic Report'}
             </button>
           </div>
         </form>
@@ -446,7 +471,7 @@ export default function ReportIssuePage() {
                 <strong className="text-slate-200">Target SLA Windows:</strong> Critical hazards target 24-hour triage; standard maintenance routes within 48–72 hours.
               </li>
               <li>
-                <strong className="text-slate-200">Session Storage:</strong> Reports added here remain available across all five pages during your current browser visit.
+                <strong className="text-slate-200">Persistent Storage:</strong> Reports submitted here are stored in Supabase PostgreSQL and remain visible across browser refreshes.
               </li>
             </ul>
           </div>
