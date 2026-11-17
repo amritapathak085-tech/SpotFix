@@ -341,7 +341,7 @@ export default function ReportIssuePage() {
                   Upload a local image from your device
                 </span>
                 <span className="mt-1 text-[11px] text-slate-500">
-                  PNG or JPG previewed locally in browser
+                  Local preview only — photo upload storage deferred to a later phase
                 </span>
                 <input
                   type="file"

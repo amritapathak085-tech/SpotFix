@@ -1,6 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { INITIAL_SAMPLE_ISSUES } from '../data/sampleIssues';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import {
+  isSupabaseConfigured,
+  supabase,
+  supabaseConfigError,
+} from '../lib/supabase';
 
 const IssuesContext = createContext(null);
 
@@ -153,7 +157,8 @@ export function IssuesProvider({ children }) {
     if (!isSupabaseConfigured || !supabase) {
       setIsLoading(false);
       setError(
-        'Supabase environment variables (VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY) are not configured. Showing sample demo issues only.'
+        supabaseConfigError ||
+          'Supabase environment variables (VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY) are not configured. Showing sample demo issues only.'
       );
       return;
     }
@@ -190,7 +195,8 @@ export function IssuesProvider({ children }) {
   const addIssue = async (payload) => {
     if (!isSupabaseConfigured || !supabase) {
       throw new Error(
-        'Supabase is not configured. Check VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in your local .env file.'
+        supabaseConfigError ||
+          'Supabase is not configured. Check VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in your local .env file.'
       );
     }
 
@@ -213,6 +219,11 @@ export function IssuesProvider({ children }) {
       },
     ];
 
+    const safeImageUrl =
+      typeof payload.imageUrl === 'string' && !payload.imageUrl.startsWith('data:')
+        ? payload.imageUrl
+        : '';
+
     // Omit id and tracking_id so PostgreSQL generates the UUID and SF-2049+ tracking ID
     const insertPayload = {
       title: payload.title.trim(),
@@ -227,7 +238,7 @@ export function IssuesProvider({ children }) {
       assigned_crew: 'Unassigned',
       sla_hours: slaHours,
       upvotes: 1,
-      image_url: payload.imageUrl || '',
+      image_url: safeImageUrl,
       timeline: initialTimeline,
       comments: [],
     };
@@ -312,6 +323,7 @@ export function IssuesProvider({ children }) {
         ok: false,
         isPermissionError: true,
         message:
+          supabaseConfigError ||
           'Supabase is not configured. Admin updates require a live database connection and authenticated admin access.',
       };
     }
