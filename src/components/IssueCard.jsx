@@ -34,6 +34,10 @@ export default function IssueCard({ issue }) {
             <span>{issue.category}</span>
             <span aria-hidden="true">·</span>
             <span>{issue.reportedRelative}</span>
+            <span aria-hidden="true">·</span>
+            <span className={issue.isSample ? 'text-slate-500' : 'text-emerald-400'}>
+              {issue.isSample ? 'Demo Sample' : 'Database'}
+            </span>
           </div>
 
           <h3 className="mt-2 font-display text-base font-semibold leading-snug text-slate-100 group-hover:text-cyan-200 transition-colors">

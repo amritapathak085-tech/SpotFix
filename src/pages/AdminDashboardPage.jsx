@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Download, Search, ExternalLink, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Download, Search, ExternalLink, CheckCircle2, ShieldAlert, LogOut } from 'lucide-react';
 import {
   ISSUE_CATEGORIES,
   ISSUE_PRIORITIES,
@@ -8,11 +8,14 @@ import {
   MUNICIPAL_CREWS,
 } from '../data/sampleIssues';
 import { useIssues } from '../context/IssuesContext';
+import { useAuth } from '../context/AuthContext';
 import SampleDataNotice from '../components/SampleDataNotice';
 import { StatusIndicator } from '../components/StatusIndicator';
 
 export default function AdminDashboardPage() {
-  const { issues, isLoading, updateIssueAdmin } = useIssues();
+  const { issues, isLoading, dbIssuesCount, updateIssueAdmin } = useIssues();
+  const { user, signOutAdmin } = useAuth();
+  const navigate = useNavigate();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -114,6 +117,11 @@ export default function AdminDashboardPage() {
     URL.revokeObjectURL(url);
   };
 
+  const handleSignOut = async () => {
+    await signOutAdmin();
+    navigate('/admin/login', { replace: true });
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       {/* Header */}
@@ -123,18 +131,34 @@ export default function AdminDashboardPage() {
             Municipal Admin Dashboard
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-400">
-            Triage incoming sample reports, assign field crews, and update repair statuses across all municipal districts.
+            Triage persisted database reports, assign field crews, and update repair statuses across all municipal districts.
+            {user?.email ? (
+              <span className="ml-1.5 font-mono text-xs text-cyan-300">
+                · Signed in as {user.email}
+              </span>
+            ) : null}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          className="inline-flex items-center gap-2 self-start rounded-lg border border-slate-700 bg-[#0D1628] px-4 py-2 text-xs font-semibold text-slate-100 hover:border-cyan-500/50 hover:text-cyan-200 transition-colors whitespace-nowrap sm:self-auto"
-        >
-          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Download CSV</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-[#0D1628] px-4 py-2 text-xs font-semibold text-slate-100 hover:border-cyan-500/50 hover:text-cyan-200 transition-colors whitespace-nowrap"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Download CSV</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-[#0D1628] px-4 py-2 text-xs font-semibold text-slate-200 hover:border-rose-500/50 hover:text-rose-200 transition-colors whitespace-nowrap"
+          >
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Sign Out</span>
+          </button>
+        </div>
       </div>
 
       <div className="mb-8 space-y-3">
@@ -216,10 +240,10 @@ export default function AdminDashboardPage() {
       <section className="mb-8 rounded-xl border border-slate-800/90 bg-[#0D1628] p-6">
         <div className="flex items-center justify-between gap-4">
           <h2 className="font-display text-base font-semibold text-slate-100">
-            Sample Volume by Infrastructure Category
+            Volume by Infrastructure Category
           </h2>
           <span className="font-mono text-xs text-slate-400 tabular-nums">
-            {issues.length} total records
+            {dbIssuesCount} database · {issues.length - dbIssuesCount} demo sample
           </span>
         </div>
 
@@ -326,7 +350,14 @@ export default function AdminDashboardPage() {
                     className="transition-colors hover:bg-slate-800/30"
                   >
                     <td className="px-4 py-3.5 font-mono font-semibold text-cyan-300 tabular-nums whitespace-nowrap">
-                      {issue.id}
+                      <div>{issue.id}</div>
+                      <div
+                        className={`mt-0.5 font-sans text-[11px] font-medium ${
+                          issue.isSample ? 'text-slate-500' : 'text-emerald-400'
+                        }`}
+                      >
+                        {issue.isSample ? 'Demo Sample' : 'Database'}
+                      </div>
                     </td>
 
                     <td className="max-w-xs px-4 py-3.5">
@@ -349,11 +380,16 @@ export default function AdminDashboardPage() {
                       <select
                         aria-label={`Priority for ${issue.id}`}
                         value={issue.priority}
-                        disabled={updatingId === issue.id}
+                        disabled={issue.isSample || updatingId === issue.id}
+                        title={
+                          issue.isSample
+                            ? 'Sample demo records are read-only; admin updates apply only to database records.'
+                            : undefined
+                        }
                         onChange={(e) =>
                           handleRowUpdate(issue.id, { priority: e.target.value })
                         }
-                        className="rounded-md border border-slate-700 bg-[#070D19] px-2 py-1 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none disabled:opacity-50"
+                        className="rounded-md border border-slate-700 bg-[#070D19] px-2 py-1 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {ISSUE_PRIORITIES.map((p) => (
                           <option key={p} value={p}>
@@ -369,11 +405,16 @@ export default function AdminDashboardPage() {
                         <select
                           aria-label={`Status for ${issue.id}`}
                           value={issue.status}
-                          disabled={updatingId === issue.id}
+                          disabled={issue.isSample || updatingId === issue.id}
+                          title={
+                            issue.isSample
+                              ? 'Sample demo records are read-only; admin updates apply only to database records.'
+                              : undefined
+                          }
                           onChange={(e) =>
                             handleRowUpdate(issue.id, { status: e.target.value })
                           }
-                          className="rounded-md border border-slate-700 bg-[#070D19] px-2 py-1 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none disabled:opacity-50"
+                          className="rounded-md border border-slate-700 bg-[#070D19] px-2 py-1 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {ISSUE_STATUSES.map((s) => (
                             <option key={s} value={s}>
@@ -388,11 +429,16 @@ export default function AdminDashboardPage() {
                       <select
                         aria-label={`Assigned crew for ${issue.id}`}
                         value={issue.assignedCrew}
-                        disabled={updatingId === issue.id}
+                        disabled={issue.isSample || updatingId === issue.id}
+                        title={
+                          issue.isSample
+                            ? 'Sample demo records are read-only; admin updates apply only to database records.'
+                            : undefined
+                        }
                         onChange={(e) =>
                           handleRowUpdate(issue.id, { assignedCrew: e.target.value })
                         }
-                        className="rounded-md border border-slate-700 bg-[#070D19] px-2 py-1 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none disabled:opacity-50"
+                        className="rounded-md border border-slate-700 bg-[#070D19] px-2 py-1 text-xs text-slate-200 focus:border-cyan-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {MUNICIPAL_CREWS.map((crew) => (
                           <option key={crew} value={crew}>

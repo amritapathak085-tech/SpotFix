@@ -123,6 +123,10 @@ export default function IssueDetailsPage() {
               <span>{issue.district}</span>
               <span aria-hidden="true">·</span>
               <span>Reported {issue.reportedRelative}</span>
+              <span aria-hidden="true">·</span>
+              <span className={issue.isSample ? 'text-slate-500' : 'text-emerald-400'}>
+                {issue.isSample ? 'Demo Sample' : 'Database Record'}
+              </span>
             </div>
 
             <h1

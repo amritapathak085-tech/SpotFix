@@ -153,7 +153,7 @@ export function IssuesProvider({ children }) {
   const [isLoading, setIsLoading] = useState(isSupabaseConfigured);
   const [error, setError] = useState(null);
 
-  const fetchIssues = useCallback(async () => {
+  const fetchIssues = useCallback(async ({ silent = false } = {}) => {
     if (!isSupabaseConfigured || !supabase) {
       setIsLoading(false);
       setError(
@@ -163,7 +163,9 @@ export function IssuesProvider({ children }) {
       return;
     }
 
-    setIsLoading(true);
+    if (!silent) {
+      setIsLoading(true);
+    }
     setError(null);
 
     try {
@@ -184,7 +186,9 @@ export function IssuesProvider({ children }) {
           'Unable to load persisted reports from Supabase. Showing sample demo issues.'
       );
     } finally {
-      setIsLoading(false);
+      if (!silent) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
@@ -307,7 +311,7 @@ export function IssuesProvider({ children }) {
     );
   };
 
-  // Enforces database-confirmed updates only; never fakes success when RLS blocks public UPDATE
+  // Enforces authenticated admin session & database-confirmed updates only on persisted records
   const updateIssueAdmin = async (issueId, updates) => {
     const targetIssue = issues.find((item) => item.id === issueId);
     if (!targetIssue) {
@@ -332,8 +336,16 @@ export function IssuesProvider({ children }) {
       return {
         ok: false,
         isPermissionError: true,
-        message:
-          `Cannot modify ${issueId} in the database: sample demo records are read-only, and public visitors do not have UPDATE permissions (authenticated admin access planned for Phase 2).`,
+        message: `Cannot update ${issueId}: sample demo records are read-only. Admin updates apply only to persisted database records.`,
+      };
+    }
+
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError || !sessionData?.session?.user) {
+      return {
+        ok: false,
+        isPermissionError: true,
+        message: 'Authentication required: please sign in as an active SpotFix administrator.',
       };
     }
 
@@ -356,28 +368,31 @@ export function IssuesProvider({ children }) {
       {
         stage: nextStatus,
         timestamp: formatShortTimestamp(new Date()),
-        actor: 'Municipal Admin Console',
+        actor: `Admin (${sessionData.session.user.email || 'SpotFix Operations'})`,
         note: noteText,
       },
     ];
 
-    const { data, error: updateError } = await supabase
+    let query = supabase
       .from('issues')
       .update({
         status: nextStatus,
         assigned_crew: nextCrew,
         priority: nextPriority,
         timeline: nextTimeline,
-      })
-      .eq('tracking_id', issueId)
-      .select()
-      .maybeSingle();
+      });
+
+    query = targetIssue.dbId
+      ? query.eq('id', targetIssue.dbId)
+      : query.eq('tracking_id', issueId);
+
+    const { data, error: updateError } = await query.select().maybeSingle();
 
     if (updateError) {
       return {
         ok: false,
         isPermissionError: true,
-        message: `Database permission denied for ${issueId}: ${updateError.message}. Public visitors cannot update issues under current Row Level Security policies (Phase 2 will add admin authentication).`,
+        message: `Database update failed for ${issueId}: ${updateError.message}`,
       };
     }
 
@@ -385,7 +400,7 @@ export function IssuesProvider({ children }) {
       return {
         ok: false,
         isPermissionError: true,
-        message: `Update blocked for ${issueId}: Row Level Security does not permit public UPDATE operations. Authenticated administrator access will be enabled in Phase 2.`,
+        message: `Update blocked for ${issueId}: insufficient administrator permissions or record no longer exists in the database.`,
       };
     }
 
@@ -394,9 +409,11 @@ export function IssuesProvider({ children }) {
       prev.map((item) => (item.id === issueId ? mappedUpdated : item))
     );
 
+    await fetchIssues({ silent: true });
+
     return {
       ok: true,
-      message: `Updated ${issueId} in database.`,
+      message: `Saved changes for ${issueId} to Supabase.`,
     };
   };
 
