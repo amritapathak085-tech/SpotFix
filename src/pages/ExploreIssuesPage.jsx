@@ -7,6 +7,8 @@ import {
   ISSUE_STATUSES,
 } from '../data/sampleIssues';
 import { useIssues } from '../context/IssuesContext';
+import { resolveIssueImage } from '../utils/issueImage';
+import ImageWithFallback from '../components/ImageWithFallback';
 import IssueCard from '../components/IssueCard';
 import CivicDistrictMap from '../components/CivicDistrictMap';
 import SampleDataNotice from '../components/SampleDataNotice';
@@ -243,40 +245,62 @@ export default function ExploreIssuesPage() {
               heightClass="h-[440px]"
             />
 
-            {activeMapIssue && (
-              <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-800/90 bg-[#0D1628] p-5 sm:flex-row sm:items-center">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-xs text-slate-400">
-                    <span className="font-mono font-semibold text-cyan-300 tabular-nums">
-                      {activeMapIssue.id}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{activeMapIssue.district}</span>
-                  </div>
-                  <h2 className="mt-1 truncate font-display text-base font-semibold text-slate-100">
-                    {activeMapIssue.title}
-                  </h2>
-                  <div className="mt-2 flex items-center gap-3">
-                    <StatusIndicator status={activeMapIssue.status} />
-                    <span className="text-slate-700">/</span>
-                    <PriorityIndicator priority={activeMapIssue.priority} compact />
-                  </div>
-                </div>
+            {activeMapIssue && (() => {
+              const previewImage = resolveIssueImage(activeMapIssue);
+              return (
+                <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-800/90 bg-[#0D1628] p-5 sm:flex-row sm:items-center">
+                  <div className="flex min-w-0 items-center gap-4">
+                    <Link
+                      to={`/issues/${activeMapIssue.id}`}
+                      className="block h-16 w-24 shrink-0 overflow-hidden rounded-lg border border-slate-800 bg-[#0A1324]"
+                    >
+                      <ImageWithFallback
+                        src={previewImage.src}
+                        fallbackSrc={previewImage.fallbackSrc}
+                        isFallback={previewImage.isFallback}
+                        alt={activeMapIssue.title}
+                        category={activeMapIssue.category}
+                        fallbackTitle={activeMapIssue.category}
+                        containerClassName="relative h-full w-full overflow-hidden bg-[#0A1324]"
+                        className="h-full w-full object-cover"
+                      />
+                    </Link>
 
-                <Link
-                  to={`/issues/${activeMapIssue.id}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <span>Inspect Report</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
-              </div>
-            )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-xs text-slate-400">
+                        <span className="font-mono font-semibold text-cyan-300 tabular-nums">
+                          {activeMapIssue.id}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="truncate">{activeMapIssue.district}</span>
+                      </div>
+                      <h2 className="mt-1 truncate font-display text-base font-semibold text-slate-100">
+                        {activeMapIssue.title}
+                      </h2>
+                      <div className="mt-2 flex items-center gap-3">
+                        <StatusIndicator status={activeMapIssue.status} />
+                        <span className="text-slate-700">/</span>
+                        <PriorityIndicator priority={activeMapIssue.priority} compact />
+                      </div>
+                    </div>
+                  </div>
+
+                  <Link
+                    to={`/issues/${activeMapIssue.id}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <span>Inspect Report</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+              );
+            })()}
           </div>
 
           <div className="space-y-3 lg:col-span-5">
             {filteredIssues.map((issue) => {
               const isSelected = activeMapIssue?.id === issue.id;
+              const listImage = resolveIssueImage(issue);
               return (
                 <div
                   key={issue.id}
@@ -295,18 +319,35 @@ export default function ExploreIssuesPage() {
                       : 'border-slate-800/90 bg-[#0D1628] hover:border-slate-700'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
-                    <span className="font-mono font-medium text-cyan-300 tabular-nums">
-                      {issue.id} · {issue.category}
-                    </span>
-                    <StatusIndicator status={issue.status} />
-                  </div>
-                  <h3 className="mt-1.5 font-display text-sm font-semibold text-slate-100">
-                    {issue.title}
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-400">{issue.address}</p>
+                  <div className="flex items-start gap-3.5">
+                    <div className="h-20 w-24 shrink-0 overflow-hidden rounded-lg border border-slate-800 bg-[#0A1324]">
+                      <ImageWithFallback
+                        src={listImage.src}
+                        fallbackSrc={listImage.fallbackSrc}
+                        isFallback={listImage.isFallback}
+                        alt={issue.title}
+                        category={issue.category}
+                        fallbackTitle={issue.category}
+                        containerClassName="relative h-full w-full overflow-hidden bg-[#0A1324]"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
 
-                  <div className="mt-3 flex items-center justify-between">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+                        <span className="truncate font-mono font-medium text-cyan-300 tabular-nums">
+                          {issue.id} · {issue.category}
+                        </span>
+                        <StatusIndicator status={issue.status} />
+                      </div>
+                      <h3 className="mt-1.5 line-clamp-2 font-display text-sm font-semibold text-slate-100">
+                        {issue.title}
+                      </h3>
+                      <p className="mt-1 truncate text-xs text-slate-400">{issue.address}</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between border-t border-slate-800/70 pt-2.5">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -323,13 +364,20 @@ export default function ExploreIssuesPage() {
                       <span>{issue.upvotes}</span>
                     </button>
 
-                    <Link
-                      to={`/issues/${issue.id}`}
-                      onClick={(e) => e.stopPropagation()}
-                      className="text-xs font-medium text-cyan-300 hover:text-cyan-200"
-                    >
-                      Open Details →
-                    </Link>
+                    <div className="flex items-center gap-3">
+                      {listImage.isFallback && (
+                        <span className="text-[11px] text-slate-500">
+                          Category image
+                        </span>
+                      )}
+                      <Link
+                        to={`/issues/${issue.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-xs font-medium text-cyan-300 hover:text-cyan-200"
+                      >
+                        Open Details →
+                      </Link>
+                    </div>
                   </div>
                 </div>
               );

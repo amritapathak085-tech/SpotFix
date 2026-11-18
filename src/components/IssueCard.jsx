@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, ThumbsUp, MapPin } from 'lucide-react';
 import { useIssues } from '../context/IssuesContext';
+import { resolveIssueImage } from '../utils/issueImage';
 import ImageWithFallback from './ImageWithFallback';
 import { PriorityIndicator, StatusIndicator } from './StatusIndicator';
 
 export default function IssueCard({ issue }) {
   const { toggleUpvote } = useIssues();
+  const resolvedImage = resolveIssueImage(issue);
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-xl border border-slate-800/90 bg-[#0D1628] transition-colors duration-150 hover:border-cyan-500/40">
@@ -14,7 +16,10 @@ export default function IssueCard({ issue }) {
         className="block aspect-[4/3] w-full overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
       >
         <ImageWithFallback
-          src={issue.imageUrl}
+          src={resolvedImage.src}
+          fallbackSrc={resolvedImage.fallbackSrc}
+          isFallback={resolvedImage.isFallback}
+          showFallbackBadge
           alt={issue.title}
           category={issue.category}
           fallbackTitle={`${issue.category} · ${issue.address}`}

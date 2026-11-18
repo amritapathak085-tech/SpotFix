@@ -10,6 +10,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { useIssues } from '../context/IssuesContext';
+import { resolveIssueImage } from '../utils/issueImage';
 import ImageWithFallback from '../components/ImageWithFallback';
 import CivicDistrictMap from '../components/CivicDistrictMap';
 import SampleDataNotice from '../components/SampleDataNotice';
@@ -164,16 +165,24 @@ export default function IssueDetailsPage() {
           </header>
 
           {/* Evidence Image */}
-          <div className="overflow-hidden rounded-xl border border-slate-800/90 bg-[#0D1628]">
-            <ImageWithFallback
-              src={issue.imageUrl}
-              alt={issue.title}
-              category={issue.category}
-              fallbackTitle={`${issue.category} · ${issue.address}`}
-              containerClassName="relative aspect-[16/10] w-full overflow-hidden bg-[#0A1324]"
-              className="h-full w-full object-cover"
-            />
-          </div>
+          {(() => {
+            const resolvedImage = resolveIssueImage(issue);
+            return (
+              <div className="overflow-hidden rounded-xl border border-slate-800/90 bg-[#0D1628]">
+                <ImageWithFallback
+                  src={resolvedImage.src}
+                  fallbackSrc={resolvedImage.fallbackSrc}
+                  isFallback={resolvedImage.isFallback}
+                  showFallbackBadge
+                  alt={issue.title}
+                  category={issue.category}
+                  fallbackTitle={`${issue.category} · ${issue.address}`}
+                  containerClassName="relative aspect-[16/10] w-full overflow-hidden bg-[#0A1324]"
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            );
+          })()}
 
           {/* Field Description */}
           <section className="rounded-xl border border-slate-800/90 bg-[#0D1628] p-6">
